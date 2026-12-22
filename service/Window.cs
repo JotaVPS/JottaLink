@@ -1,4 +1,4 @@
-﻿// La ventana de la PC (QR y ajustes): tamaño fijo, centrada, sin botón de agrandar.
+// La ventana de la PC (QR y ajustes): tamaño fijo, centrada, sin botón de agrandar.
 // Los datos salen del motor (/api/pc); cerrada la ventana, el motor se apaga solo.
 using System;
 using System.Collections;
@@ -175,7 +175,8 @@ class PcWindow : Form
     readonly Label netLabel, link, who, dot, tsState, stats;
     readonly Button copy, next, kick;
     readonly Toggle awake = new Toggle(), sound = new Toggle();
-    Button update;
+    Button update, install;
+    bool installing;
     ArrayList urls = new ArrayList();
     int net;
     bool busy, loading;
@@ -262,6 +263,17 @@ class PcWindow : Form
         link = Say(hero, "", 33, 178, 450, 40, 12, Back, FontStyle.Regular, "Consolas");
         copy = Push(hero, "Copiar link", 32, 238, 142, Back, Color.FromArgb(143, 188, 255), delegate { Send("copy", net, null, null); copy.Text = "Copiado"; });
         next = Push(hero, "Otra red", 186, 238, 120, Color.FromArgb(34, 101, 190), Ink, delegate { net++; copy.Text = "Copiar link"; Paint_(); });
+        var first = Box(home, 0, 444, 790, 100, Card);
+        Row(first, 26, "¿Todavía no tenés la app en el celu?", "Tocá el botón, escaneá el QR con la cámara y se descarga.");
+        install = Push(first, "Instalar en el celu", 590, 30, 176, Blue, Back, delegate
+        {
+            installing = !installing;
+            // Para instalar conviene el Wi-Fi: el celu todavía puede no tener Tailscale.
+            if (installing)
+                for (int i = 0; i < urls.Count; i++)
+                    if (!((string)((Dictionary<string, object>)urls[i])["url"]).StartsWith("http://100.")) { net = i; break; }
+            Paint_();
+        });
         var white = Box(hero, 516, 34, 248, 248, Color.White);
         white.Radius = 28;
         qr = new PictureBox { Location = new Point(18, 18), Size = new Size(212, 212), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White };
@@ -401,9 +413,11 @@ class PcWindow : Form
         next.Visible = urls.Count > 1;
         if (urls.Count == 0) { netLabel.Text = "No hay red local"; link.Text = ""; return; }
         var u = (Dictionary<string, object>)urls[net % urls.Count];
-        netLabel.Text = (string)u["label"];
-        link.Text = (string)u["url"];
-        var image = (string)u["qr"];
+        netLabel.Text = installing ? "Escaneá con la cámara para bajar la app" : (string)u["label"];
+        link.Text = (string)u[installing ? "apk" : "url"];
+        install.Text = installing ? "Volver al link" : "Instalar en el celu";
+        copy.Visible = !installing;
+        var image = (string)u[installing ? "apkQr" : "qr"];
         if (image == shownQr) return;
         shownQr = image;
         var bytes = Convert.FromBase64String(image.Substring(image.IndexOf(',') + 1));

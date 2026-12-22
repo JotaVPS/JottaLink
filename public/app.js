@@ -758,7 +758,7 @@ $('clipPaste').onclick = () => { send(['t', $('clipText').value]); $('clip').clo
 $('clipClose').onclick = () => $('clip').close();
 
 // En el navegador: ofrecer el APK y abrir esta misma PC en la app.
-const APK = 6; // versionCode del APK que sirve la PC (AndroidManifest.xml)
+const APK = 8; // versionCode del APK que sirve la PC (AndroidManifest.xml)
 if (app && app.version?.() < APK) {
   $('bUpdate').hidden = false;
   $('bUpdate').onclick = () => app.update();

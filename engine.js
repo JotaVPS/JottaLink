@@ -149,7 +149,10 @@ const qrCache = new Map();
 async function pcState(res) {
   const list = await Promise.all(urls().map(async (u) => {
     if (!qrCache.has(u.url)) qrCache.set(u.url, await QRCode.toDataURL(u.url, { margin: 2, width: 420 }));
-    return { ...u, qr: qrCache.get(u.url) };
+    // QR aparte para bajar la app con la cámara del celu (la APK no lleva la llave).
+    const apk = new URL('/JotaLink.apk', u.url).href;
+    if (!qrCache.has(apk)) qrCache.set(apk, await QRCode.toDataURL(apk, { margin: 2, width: 420 }));
+    return { ...u, qr: qrCache.get(u.url), apk, apkQr: qrCache.get(apk) };
   }));
   json(res, { urls: list, client: client ? client.ip : null, stats: client ? lastStats : null, tailscale: list.some((u) => u.url.startsWith('http://100.')), settings });
 }
