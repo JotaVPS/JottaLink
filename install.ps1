@@ -8,10 +8,10 @@ try {
     New-Item -ItemType Directory -Force (Join-Path $src 'data') | Out-Null
     if (-not (Get-CimInstance Win32_VideoController | Where-Object Name -match 'NVIDIA')) { throw 'JottaLink necesita una placa de video NVIDIA.' }
     # El paquete para compartir trae ffmpeg y node; en la PC de desarrollo se usan los instalados.
-    $ffmpeg = if (Test-Path "$src\ffmpeg.exe") { "$src\ffmpeg.exe" } else { (Get-Command ffmpeg).Source }
+    $ffmpeg = if (Test-Path "$src\ffmpeg.exe") { "$src\ffmpeg.exe" } elseif (Test-Path "$dir\ffmpeg.exe") { "$dir\ffmpeg.exe" } else { (Get-Command ffmpeg).Source }
     $real = (Get-Item $ffmpeg).Target
     if ($real) { $ffmpeg = "$real" }
-    $node = if (Test-Path "$src\node.exe") { "$src\node.exe" } else { (Get-Command node).Source }
+    $node = if (Test-Path "$src\node.exe") { "$src\node.exe" } elseif (Test-Path "$dir\node.exe") { "$dir\node.exe" } else { (Get-Command node).Source }
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().User
 
     # Sacar lo anterior (servicio viejo, tarea de administrador)
@@ -23,14 +23,14 @@ try {
 
     # Archivos: en Archivos de programa solo un administrador los puede cambiar
     New-Item -ItemType Directory -Force $dir, "$dir\node_modules" | Out-Null
-    foreach ($f in 'engine.js', 'input.js', 'win.js', 'video.js', 'vdisplay.js', 'share.js', 'pc.js', 'audio.js', 'JotaLink.exe', 'icon.ico', 'uninstall.ps1') { Copy-Item (Join-Path $src $f) $dir -Force }
+    foreach ($f in 'engine.js', 'input.js', 'win.js', 'video.js', 'vdisplay.js', 'share.js', 'pc.js', 'audio.js', 'JotaLink.exe', 'icon.ico', 'uninstall.ps1', 'update.ps1', 'version.txt') { Copy-Item (Join-Path $src $f) $dir -Force }
     Copy-Item (Join-Path $src 'public') $dir -Recurse -Force
-    foreach ($m in Get-ChildItem (Join-Path $src 'node_modules') -Directory) {
+    foreach ($m in Get-ChildItem (Join-Path $src 'node_modules') -Directory -ErrorAction SilentlyContinue) {
         if ($m.Name -in 'electron', '@electron', '@electron-internal', '@types', '.bin') { continue }
         Copy-Item $m.FullName "$dir\node_modules" -Recurse -Force
     }
-    Copy-Item $node "$dir\node.exe" -Force
-    Copy-Item $ffmpeg "$dir\ffmpeg.exe" -Force
+    if ($node -ne "$dir\node.exe") { Copy-Item $node "$dir\node.exe" -Force }
+    if ($ffmpeg -ne "$dir\ffmpeg.exe") { Copy-Item $ffmpeg "$dir\ffmpeg.exe" -Force }
     Get-ChildItem $dir -Recurse -File | Unblock-File
 
     # Llave y ajustes: los lee el usuario, solo el sistema y los administradores los cambian
@@ -65,7 +65,7 @@ try {
     $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\JotaLink'
     New-Item $key -Force | Out-Null
     $size = [int]((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
-    foreach ($p in @{ DisplayName = 'JottaLink'; DisplayVersion = '3.0'; Publisher = 'JotaVPS'; DisplayIcon = "$dir\icon.ico"; InstallLocation = $dir; UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File \`"$dir\uninstall.ps1\`"'`"" }.GetEnumerator()) {
+    foreach ($p in @{ DisplayName = 'JottaLink'; DisplayVersion = (Get-Content "$dir\version.txt" -Raw).Trim(); Publisher = 'JotaVPS'; DisplayIcon = "$dir\icon.ico"; InstallLocation = $dir; UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"Start-Process powershell -Verb RunAs -ArgumentList '-ExecutionPolicy Bypass -File \`"$dir\uninstall.ps1\`"'`"" }.GetEnumerator()) {
         Set-ItemProperty $key -Name $p.Key -Value $p.Value
     }
     Set-ItemProperty $key -Name EstimatedSize -Value $size -Type DWord

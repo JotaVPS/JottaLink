@@ -1,4 +1,4 @@
-// La ventana de la PC (QR y ajustes): tamaño fijo, centrada, sin botón de agrandar.
+﻿// La ventana de la PC (QR y ajustes): tamaño fijo, centrada, sin botón de agrandar.
 // Los datos salen del motor (/api/pc); cerrada la ventana, el motor se apaga solo.
 using System;
 using System.Collections;
@@ -175,6 +175,7 @@ class PcWindow : Form
     readonly Label netLabel, link, who, dot, tsState, stats;
     readonly Button copy, next, kick;
     readonly Toggle awake = new Toggle(), sound = new Toggle();
+    Button update;
     ArrayList urls = new ArrayList();
     int net;
     bool busy, loading;
@@ -298,7 +299,12 @@ class PcWindow : Form
                 Send("newkey", null, null, null);
         });
 
+        update = Push(this, "", 690, 594, 196, Blue, Back, Update_);
+        update.Visible = false;
+        update.BringToFront();
+
         Show(0);
+        Shown += delegate { CheckUpdate(); };
         timer.Tick += delegate { Fetch(); };
         timer.Start();
         Shown += delegate { Fetch(); };
@@ -311,6 +317,32 @@ class PcWindow : Form
     {
         for (int i = 0; i < 3; i++) pages[i].Visible = i == page;
         nav.Select(page);
+    }
+
+    // La versión publicada en GitHub contra la instalada.
+    void CheckUpdate()
+    {
+        Version mine;
+        try { mine = new Version(File.ReadAllText(Path.Combine(Application.StartupPath, "version.txt")).Trim()); } catch { return; }
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+        var w = new WebClient();
+        w.DownloadStringCompleted += delegate(object s, DownloadStringCompletedEventArgs e)
+        {
+            w.Dispose();
+            Version latest;
+            if (IsDisposed || e.Error != null || !Version.TryParse(e.Result.Trim(), out latest) || latest <= mine) return;
+            update.Text = "Actualizar a " + latest;
+            update.Visible = true;
+        };
+        w.DownloadStringAsync(new Uri("https://raw.githubusercontent.com/JotaVPS/JottaLink/main/version.txt"));
+    }
+
+    void Update_()
+    {
+        if (MessageBox.Show(this, "Se baja la versión nueva de GitHub y se instala. Tarda un minuto y el celu se desconecta. ¿Actualizar?", "JottaLink", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        var script = Path.Combine(Application.StartupPath, "update.ps1");
+        try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true, Verb = "runas" })) { } }
+        catch (System.ComponentModel.Win32Exception) { } // canceló el permiso
     }
 
     // La llave viaja en la cabecera; si el motor todavía no la creó, una visita cualquiera lo despierta.
