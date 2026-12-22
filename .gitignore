@@ -1,0 +1,17 @@
+# Privado: llave del link, datos y firma de la APK
+data/
+android/jotalink.keystore
+android/keystore.pass
+
+# Pesado o generado
+node_modules/
+compartir/
+viejo/
+android/tools/
+android/out/
+*.exe
+*.apk
+*.apk.idsig
+*.zip
+*.log
+*.respaldo
