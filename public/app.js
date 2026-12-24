@@ -15,6 +15,8 @@ const key = hashKey || store.get('key', '');
 // Cuadros por segundo y calidad. "Auto": 1080p en casa, 720p desde afuera (Tailscale, datos móviles).
 if (store.get('fps', '') === '144') store.set('fps', '180'); // la opción vieja
 const videoSettings = () => {
+  // Mouse en el aire: se mira el monitor, así que alcanza con un video liviano (ahorra batería y placa).
+  if ($('air') && !$('air').hidden) return { fps: 30, quality: 'low', mbps: 8 };
   const quality = store.get('res', 'auto');
   return {
     fps: +store.get('fps', 120),
@@ -525,20 +527,46 @@ visualViewport.addEventListener('resize', () => {
 });
 
 /* ---------- mouse en el aire (solo en la app, con giroscopio) ---------- */
-let airMoving = false;
+let movePressed = false;
+let moveLocked = false; // un toque corto en Mover lo deja prendido
+let frozenUntil = 0;    // al hacer clic el celu se sacude: se ignora un instante
+let airSpeed = +store.get('airspeed', 1);
 let airX = 0;
 let airY = 0;
-// La app avisa cuánto giró el celu; se mandan píxeles enteros y el resto se guarda.
+let smoothH = 0;
+let smoothV = 0;
+// La app avisa cuánto giró el celu (100 veces por segundo).
 window.jlGyro = (h, v) => {
-  if (!airMoving || Math.hypot(h, v) < 0.0004) return; // quieto: el pulso no mueve el cursor
-  airX += h * 1400 * sensitivity;
-  airY += v * 1400 * sensitivity;
+  if (!(movePressed || moveLocked) || performance.now() < frozenUntil) return void (smoothH = smoothV = 0);
+  const turn = Math.hypot(h, v);
+  // Lento se suaviza (puntería fina); rápido pasa casi directo (sin demora).
+  const soft = Math.min(1, 0.3 + turn * 70);
+  smoothH += (h - smoothH) * soft;
+  smoothV += (v - smoothV) * soft;
+  if (turn < 0.0004) return; // quieto: el pulso no mueve el cursor
+  // Aceleración: despacio es preciso, con un golpe de muñeca cruza la pantalla.
+  const gain = 1400 * airSpeed * (0.45 + Math.min(1.8, turn / 0.01));
+  airX += smoothH * gain;
+  airY += smoothV * gain;
   const x = Math.trunc(airX);
   const y = Math.trunc(airY);
   if (!x && !y) return;
   airX -= x;
   airY -= y;
   send(['m', x, y]);
+};
+function airClick(button, down) {
+  if (down) {
+    frozenUntil = performance.now() + 150;
+    navigator.vibrate?.(12);
+  }
+  send(['b', button, down ? 1 : 0]);
+}
+// Botones de volumen del celu (los manda la app): subir = clic, bajar = derecho.
+window.jlKey = (button, down) => {
+  if ($('air').hidden) return;
+  $(button ? 'airRight' : 'airLeft').classList.toggle('on', !!down);
+  airClick(button, !!down);
 };
 function holdButton(id, change, drag) {
   const el = $(id);
@@ -563,21 +591,49 @@ function holdButton(id, change, drag) {
   };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end);
 }
-holdButton('airLeft', (on) => send(['b', 0, on ? 1 : 0]));
-holdButton('airRight', (on) => send(['b', 2, on ? 1 : 0]));
-holdButton('airMove', (on) => { airMoving = on; airX = airY = 0; });
+holdButton('airLeft', (on) => airClick(0, on));
+holdButton('airMid', (on) => airClick(1, on));
+holdButton('airRight', (on) => airClick(2, on));
 holdButton('airWheel', null, (dy) => send(['w', 0, dy * 6]));
+// Mover: mantenido mueve mientras apretás; un toque lo deja trabado y otro lo suelta.
+let moveAt = 0;
+function showMove() {
+  $('airMove').classList.toggle('locked', moveLocked);
+  $('airMove').textContent = moveLocked ? 'Trabado · tocá para soltar' : 'Mover';
+}
+holdButton('airMove', (on) => {
+  if (on) {
+    moveAt = moveLocked ? 0 : performance.now();
+    moveLocked = false;
+    movePressed = true;
+    airX = airY = 0;
+  } else {
+    movePressed = false;
+    moveLocked = moveAt > 0 && performance.now() - moveAt < 220;
+  }
+  navigator.vibrate?.(8);
+  showMove();
+});
+$('airSpeed').value = airSpeed;
+$('airSpeed').oninput = (e) => { airSpeed = +e.target.value; store.set('airspeed', airSpeed); };
+$('airCenter').onclick = () => send(['a', 0.5, 0.5]);
+for (const b of $('airKeys').querySelectorAll('[data-air]')) b.onclick = () => tapCombo(b.dataset.air.split(',').map(Number));
 function airMouse(on) {
   if (on) {
     board(false);
     openPanel(false);
-  } else airMoving = false;
+  } else {
+    movePressed = moveLocked = false;
+    showMove();
+  }
   $('air').hidden = !on;
   window.JotaNative.air(on);
+  send(['q', videoSettings()]);
 }
 if (window.JotaNative?.hasGyro?.()) $('bAir').hidden = false;
 $('bAir').onclick = () => airMouse(true);
 $('airExit').onclick = () => airMouse(false);
+$('airType').onclick = () => { airMouse(false); board(true, 'keys'); };
 
 // Botón "atrás" del celu (lo llama la app): cierra lo que esté abierto, de a una cosa.
 // false = no había nada, y Android hace lo de siempre.
@@ -852,7 +908,7 @@ $('clipPaste').onclick = () => { send(['t', $('clipText').value]); $('clip').clo
 $('clipClose').onclick = () => $('clip').close();
 
 // En el navegador: ofrecer el APK y abrir esta misma PC en la app.
-const APK = 10; // versionCode del APK que sirve la PC (AndroidManifest.xml)
+const APK = 11; // versionCode del APK que sirve la PC (AndroidManifest.xml)
 if (app && app.version?.() < APK) {
   $('bUpdate').hidden = false;
   $('bUpdate').onclick = () => app.update();

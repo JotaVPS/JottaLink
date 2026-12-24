@@ -314,9 +314,16 @@ body.nokey #floats, body.nokey #rail, body.nokey #peek { display: none; }
 #air[hidden] { display: none; }
 #air button { touch-action: none; border-radius: 22px; background: #1c1f1c; font-weight: 700; }
 #air button.on { background: var(--accent); }
-#airExit { align-self: flex-end; width: 44px; height: 44px; flex: none; }
-#air p { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
-#airTop { flex: 1; display: flex; gap: 10px; }
-#airTop button { flex: 1; }
-#airTop #airWheel { flex: 0 0 64px; font-size: 26px; }
+#airBar { display: flex; align-items: center; gap: 12px; }
+#airBar label { flex: 1; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+#airExit { width: 44px; height: 44px; flex: none; }
+#air p { margin: 0; text-align: center; color: var(--muted); font-size: 12px; }
+#airKeys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#air #airKeys button { min-height: 46px; border-radius: 14px; font-size: 12px; }
+#airTop { flex: 1; display: flex; gap: 10px; min-height: 0; }
+#airTop > button { flex: 1; }
+#airCol { flex: 0 0 72px; display: flex; flex-direction: column; gap: 10px; }
+#airWheel { flex: 1; font-size: 26px; }
+#airMid { height: 56px; flex: none; }
+#air #airMove.locked { background: var(--accent); }
 #airMove { flex: 1; font-size: 22px; }

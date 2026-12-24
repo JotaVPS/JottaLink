@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.view.Display;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -86,7 +87,8 @@ public class MainActivity extends Activity {
         if (!on) return;
         for (int type : new int[] { Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GRAVITY }) {
             Sensor sensor = sensors.getDefaultSensor(type);
-            if (sensor != null) sensors.registerListener(motion, sensor, 10000);
+            // La gravedad solo dice hacia dónde es arriba: con 20 lecturas por segundo sobra.
+            if (sensor != null) sensors.registerListener(motion, sensor, type == Sensor.TYPE_GRAVITY ? 50000 : 10000);
         }
     }
 
@@ -169,6 +171,18 @@ public class MainActivity extends Activity {
         setContentView(root);
         immersive();
         open(getIntent());
+    }
+
+    // En el mouse en el aire, los botones de volumen hacen de clic.
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (airOn && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (e.getRepeatCount() == 0) web.evaluateJavascript("window.jlKey&&jlKey(" + (code == KeyEvent.KEYCODE_VOLUME_UP ? 0 : 2)
+                    + "," + (e.getAction() == KeyEvent.ACTION_DOWN ? 1 : 0) + ")", null);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     // Atrás cierra lo que esté abierto en la página (panel, teclado, diálogos) antes de salir.

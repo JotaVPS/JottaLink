@@ -83,9 +83,13 @@
   <button id="gameExit" aria-label="Salir del modo juego"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 <div id="air" hidden>
-  <button id="airExit" aria-label="Salir del mouse en el aire">✕</button>
-  <p>Apuntá a la pantalla y mantené Mover</p>
-  <div id="airTop"><button id="airLeft">Clic</button><button id="airWheel" aria-label="Ruedita">↕</button><button id="airRight">Derecho</button></div>
+  <div id="airBar"><label>Velocidad<input id="airSpeed" type="range" min="0.4" max="2.4" step="0.1"></label><button id="airExit" aria-label="Salir del mouse en el aire">✕</button></div>
+  <p>Volumen + es clic y volumen − es clic derecho</p>
+  <div id="airKeys">
+    <button id="airCenter">Centrar</button><button data-air="18,37">Atrás</button><button data-air="91,68">Escritorio</button><button id="airType">Teclado</button>
+    <button data-air="174">Vol −</button><button data-air="175">Vol +</button><button data-air="179">⏯ Play</button><button data-air="70">Completa (F)</button>
+  </div>
+  <div id="airTop"><button id="airLeft">Clic</button><div id="airCol"><button id="airWheel" aria-label="Ruedita">↕</button><button id="airMid" aria-label="Clic del medio">●</button></div><button id="airRight">Derecho</button></div>
   <button id="airMove">Mover</button>
 </div>
 <p id="hint" hidden>Arrastrá los botones a donde quieras <button id="hintOk">Listo</button></p>
