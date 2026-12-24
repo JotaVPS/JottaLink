@@ -309,3 +309,14 @@ body.nokey #floats, body.nokey #rail, body.nokey #peek { display: none; }
   #openDesktop span.go { padding: 10px; }
   .col2 { margin-top: 0; }
 }
+/* mouse en el aire */
+#air { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; gap: 12px; padding: 14px 14px calc(var(--safe) + 14px); background: #0e0f0e; touch-action: none; user-select: none; }
+#air[hidden] { display: none; }
+#air button { touch-action: none; border-radius: 22px; background: #1c1f1c; font-weight: 700; }
+#air button.on { background: var(--accent); }
+#airExit { align-self: flex-end; width: 44px; height: 44px; flex: none; }
+#air p { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }
+#airTop { flex: 1; display: flex; gap: 10px; }
+#airTop button { flex: 1; }
+#airTop #airWheel { flex: 0 0 64px; font-size: 26px; }
+#airMove { flex: 1; font-size: 22px; }

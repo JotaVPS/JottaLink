@@ -82,6 +82,12 @@
   </div>
   <button id="gameExit" aria-label="Salir del modo juego"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
+<div id="air" hidden>
+  <button id="airExit" aria-label="Salir del mouse en el aire">✕</button>
+  <p>Apuntá a la pantalla y mantené Mover</p>
+  <div id="airTop"><button id="airLeft">Clic</button><button id="airWheel" aria-label="Ruedita">↕</button><button id="airRight">Derecho</button></div>
+  <button id="airMove">Mover</button>
+</div>
 <p id="hint" hidden>Arrastrá los botones a donde quieras <button id="hintOk">Listo</button></p>
 
 <section id="board" hidden>
@@ -110,6 +116,7 @@
   <div id="pControl" class="page">
     <div class="cards">
       <button id="bGame" aria-label="Modo juego"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 0 10c-2 0-2-2-4-2h-2c-2 0-2 2-4 2A5 5 0 0 1 7 7zM7 10v4M5 12h4M16 11h.01M18 13h.01"/></svg><span>Modo juego</span></button>
+      <button id="bAir" hidden><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="4"/><path d="M12 7v3M4 8a8 8 0 0 0 0 8M20 8a8 8 0 0 1 0 8"/></svg><span>Mouse en el aire</span></button>
       <button id="bHome" aria-label="Inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg><span>Inicio</span></button>
     </div>
     <div class="box">

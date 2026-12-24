@@ -52,7 +52,9 @@ try {
     # Menú Inicio, escritorio y "Aplicaciones instaladas"
     Remove-Item "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\JotaLink.lnk", "$([Environment]::GetFolderPath('Desktop'))\JotaLink.lnk" -ErrorAction SilentlyContinue   # nombre viejo
     $shell = New-Object -ComObject WScript.Shell
-    foreach ($place in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\JottaLink.lnk", "$([Environment]::GetFolderPath('Desktop'))\JottaLink.lnk") {
+    # Si el acceso del menú se renombró a "jl", se respeta ese nombre.
+    $name = if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\jl.lnk") { 'jl' } else { 'JottaLink' }
+    foreach ($place in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$name.lnk", "$([Environment]::GetFolderPath('Desktop'))\$name.lnk") {
         $s = $shell.CreateShortcut($place)
         $s.TargetPath = "$dir\JotaLink.exe"
         $s.Arguments = ''

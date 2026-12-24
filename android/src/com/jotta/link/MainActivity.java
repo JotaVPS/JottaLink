@@ -10,6 +10,11 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInstaller;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -49,12 +54,56 @@ public class MainActivity extends Activity {
     private WebView web;
     private AlertDialog dialog;
     private ValueCallback<Uri[]> picker;
+    private SensorManager sensors;
+    private boolean airOn;
+
+    // Mouse en el aire: cuánto giró el celu desde la lectura anterior, en radianes.
+    private final SensorEventListener motion = new SensorEventListener() {
+        private final float[] up = { 0, 0, 1 };
+        private long last;
+
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+            float[] v = e.values;
+            if (e.sensor.getType() == Sensor.TYPE_GRAVITY) {
+                float n = (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                if (n > 1) for (int i = 0; i < 3; i++) up[i] = v[i] / n;
+                return;
+            }
+            float dt = Math.min(0.05f, Math.max(0, (e.timestamp - last) * 1e-9f));
+            last = e.timestamp;
+            // Horizontal: giro alrededor de la vertical real, así da igual cuánto se incline el celu.
+            float yaw = v[0] * up[0] + v[1] * up[1] + v[2] * up[2];
+            web.evaluateJavascript("window.jlGyro&&jlGyro(" + (-yaw * dt) + "," + (-v[0] * dt) + ")", null);
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
+
+    private void listen(boolean on) {
+        sensors.unregisterListener(motion);
+        if (!on) return;
+        for (int type : new int[] { Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GRAVITY }) {
+            Sensor sensor = sensors.getDefaultSensor(type);
+            if (sensor != null) sensors.registerListener(motion, sensor, 10000);
+        }
+    }
+
+    private void setAir(boolean on) {
+        if (airOn == on) return;
+        airOn = on;
+        listen(on);
+        // En vertical mientras dura: si no, la pantalla gira al apuntar.
+        setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         fastestRefresh();
+        sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
@@ -66,6 +115,11 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " JotaLinkApp");
         web.addJavascriptInterface(new Bridge(), "JotaNative");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView v, String url, Bitmap icon) {
+                setAir(false);
+            }
+
             // Solo la PC: el puente nativo no queda expuesto a otras páginas.
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
@@ -115,6 +169,14 @@ public class MainActivity extends Activity {
         setContentView(root);
         immersive();
         open(getIntent());
+    }
+
+    // Atrás cierra lo que esté abierto en la página (panel, teclado, diálogos) antes de salir.
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("!!(window.jlBack && window.jlBack())", handled -> {
+            if (!"true".equals(handled)) MainActivity.super.onBackPressed();
+        });
     }
 
     @Override
@@ -309,6 +371,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean hasGyro() {
+            return sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null;
+        }
+
+        @JavascriptInterface
+        public void air(boolean on) {
+            runOnUiThread(() -> setAir(on));
+        }
+
+        @JavascriptInterface
         public void exit() {
             runOnUiThread(MainActivity.this::finishAndRemoveTask);
         }
@@ -350,6 +422,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         if (picker == null) web.onPause();
+        listen(false);
         super.onPause();
     }
 
@@ -357,5 +430,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (airOn) listen(true);
     }
 }

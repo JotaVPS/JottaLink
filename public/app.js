@@ -488,6 +488,8 @@ function board(open, next = tab) {
   for (const b of $('tabs').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
   for (const id of ['keys', 'shorts', 'pc']) $(id).hidden = id !== tab;
   if (open && tab === 'keys') {
+    measure();
+    openedAt = performance.now();
     resetKb();
     kb.focus();
   } else kb.blur();
@@ -497,6 +499,98 @@ $('bClose').onclick = () => board(false);
 for (const b of $('tabs').querySelectorAll('[data-tab]')) b.onclick = () => board(true, b.dataset.tab);
 // Los botones no le roban el foco al teclado.
 for (const el of [$('rail'), $('board'), $('floats')]) el.addEventListener('pointerdown', (e) => e.preventDefault());
+
+// "Atrás" o tocar afuera esconden el teclado del celu sin avisar a la página. Se cierra el panel
+// solo cuando la pantalla vuelve a su alto completo y se queda así: al abrirse el teclado el
+// celu puede achicarla y agrandarla un poco, y eso no es cerrarlo.
+const tallest = {}; // ancho -> alto sin teclado (uno por orientación)
+let shrunk = false;
+let closing;
+let openedAt = 0;
+function measure() {
+  const w = Math.round(visualViewport.width);
+  const h = visualViewport.height;
+  tallest[w] = Math.max(tallest[w] || 0, h);
+  return tallest[w] - h > 150;
+}
+measure();
+visualViewport.addEventListener('resize', () => {
+  clearTimeout(closing);
+  if (measure()) return void (shrunk = true);
+  // Se cierra al instante, junto con el teclado. Solo recién abierto se espera a que se acomode.
+  if (shrunk) closing = setTimeout(() => {
+    shrunk = false;
+    if (!$('board').hidden && tab === 'keys') board(false);
+  }, Math.max(0, openedAt + 700 - performance.now()));
+});
+
+/* ---------- mouse en el aire (solo en la app, con giroscopio) ---------- */
+let airMoving = false;
+let airX = 0;
+let airY = 0;
+// La app avisa cuánto giró el celu; se mandan píxeles enteros y el resto se guarda.
+window.jlGyro = (h, v) => {
+  if (!airMoving || Math.hypot(h, v) < 0.0004) return; // quieto: el pulso no mueve el cursor
+  airX += h * 1400 * sensitivity;
+  airY += v * 1400 * sensitivity;
+  const x = Math.trunc(airX);
+  const y = Math.trunc(airY);
+  if (!x && !y) return;
+  airX -= x;
+  airY -= y;
+  send(['m', x, y]);
+};
+function holdButton(id, change, drag) {
+  const el = $(id);
+  let last = null;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    last = e.clientY;
+    el.classList.add('on');
+    change?.(true);
+  });
+  if (drag) el.addEventListener('pointermove', (e) => {
+    if (last === null) return;
+    drag(e.clientY - last);
+    last = e.clientY;
+  });
+  const end = () => {
+    if (last === null) return;
+    last = null;
+    el.classList.remove('on');
+    change?.(false);
+  };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end);
+}
+holdButton('airLeft', (on) => send(['b', 0, on ? 1 : 0]));
+holdButton('airRight', (on) => send(['b', 2, on ? 1 : 0]));
+holdButton('airMove', (on) => { airMoving = on; airX = airY = 0; });
+holdButton('airWheel', null, (dy) => send(['w', 0, dy * 6]));
+function airMouse(on) {
+  if (on) {
+    board(false);
+    openPanel(false);
+  } else airMoving = false;
+  $('air').hidden = !on;
+  window.JotaNative.air(on);
+}
+if (window.JotaNative?.hasGyro?.()) $('bAir').hidden = false;
+$('bAir').onclick = () => airMouse(true);
+$('airExit').onclick = () => airMouse(false);
+
+// Botón "atrás" del celu (lo llama la app): cierra lo que esté abierto, de a una cosa.
+// false = no había nada, y Android hace lo de siempre.
+window.jlBack = () => {
+  const dialog = document.querySelector('dialog[open]');
+  if (dialog) dialog.close();
+  else if (!$('air').hidden) airMouse(false);
+  else if (!$('panel').hidden) openPanel(false);
+  else if (!$('board').hidden) board(false);
+  else if (editing) edit(false);
+  else return false;
+  return true;
+};
 
 const tapCombo = (vks) => {
   for (const vk of vks) send(['k', vk, 1]);
@@ -758,7 +852,7 @@ $('clipPaste').onclick = () => { send(['t', $('clipText').value]); $('clip').clo
 $('clipClose').onclick = () => $('clip').close();
 
 // En el navegador: ofrecer el APK y abrir esta misma PC en la app.
-const APK = 8; // versionCode del APK que sirve la PC (AndroidManifest.xml)
+const APK = 10; // versionCode del APK que sirve la PC (AndroidManifest.xml)
 if (app && app.version?.() < APK) {
   $('bUpdate').hidden = false;
   $('bUpdate').onclick = () => app.update();
